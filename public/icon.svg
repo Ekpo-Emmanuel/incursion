@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- One planet, cut where the two universes meet: ours in blue, theirs in red -->
+  <defs>
+    <radialGradient id="ours" gradientUnits="userSpaceOnUse" cx="14" cy="22" r="40">
+      <stop offset="0" stop-color="#e4f1ff" />
+      <stop offset="0.45" stop-color="#7db4ff" />
+      <stop offset="1" stop-color="#1c4fae" />
+    </radialGradient>
+    <radialGradient id="theirs" gradientUnits="userSpaceOnUse" cx="50" cy="42" r="40">
+      <stop offset="0" stop-color="#ffe6df" />
+      <stop offset="0.45" stop-color="#ff8a76" />
+      <stop offset="1" stop-color="#a31d22" />
+    </radialGradient>
+  </defs>
+  <path d="M29 3.200a29 29 0 0 0 0 57.600z" fill="url(#ours)" />
+  <path d="M35 3.200a29 29 0 0 1 0 57.600z" fill="url(#theirs)" />
+</svg>

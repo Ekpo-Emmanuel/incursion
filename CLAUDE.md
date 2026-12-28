@@ -51,7 +51,7 @@ Do these in order. Measure on a real phone before and after each change, and dro
 4. Loading: done. The title comes first, then Orbit, then the city and the blasts while the visitor watches.
 5. Send phones smaller image files. They already use smaller images on the graphics chip, but they still download and unpack the full-size files.
 6. For devices that cannot run the 3D, play a pre-rendered film with the same endings.
-7. Page title, icon and link preview image. Then launch.
+7. Page title, icon and link preview image: done (`public/`, `index.html`). `vite.config.ts` adds the image's full address, which Vercel supplies; set `SITE_URL` when building anywhere else. Then launch.
 
 Target: a steady 60 fps on recent phones and 30 fps on older ones.
 
