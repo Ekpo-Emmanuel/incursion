@@ -1,0 +1,5 @@
+dist
+public
+package-lock.json
+tools/city/buildings.json
+*.md

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07050a" />
+    <title>Incursion</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main class="stage" id="stage">
+      <canvas
+        class="view"
+        id="view"
+        style="opacity: 0"
+        role="img"
+        aria-label="Two Earths drawing together across the boundary between their universes. Drag to look around."
+      ></canvas>
+      <div class="scrim" aria-hidden="true"></div>
+
+      <div class="tag o" id="tagA" aria-hidden="true" style="opacity: 0">Ours</div>
+      <div class="tag t" id="tagB" aria-hidden="true" style="opacity: 0">Theirs</div>
+
+      <header class="bar">
+        <div class="word fade off" id="word" aria-hidden="true">
+          <div class="cut" data-cut="INCU|R|SION"></div>
+        </div>
+        <div class="views fade off" id="views" role="group" aria-label="Viewpoint">
+          <button type="button" data-view="space">Orbit</button>
+          <button type="button" data-view="gap">Between</button>
+          <button type="button" data-view="ground">Ground</button>
+        </div>
+        <div class="ends">
+          <button class="icon" type="button" id="sound">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"></path>
+              <path id="soundPath"></path>
+            </svg>
+          </button>
+          <button
+            class="icon"
+            type="button"
+            id="info"
+            aria-label="What is an incursion?"
+            title="What is an incursion?"
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 11v5.500M12 7.600v.1"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="deck fade off" id="deck" aria-label="Controls">
+        <div class="middle">
+          <div class="msg" aria-live="polite">
+            <p class="say">
+              <span id="sayA"></span><span class="x" id="sayB"></span><span id="sayC"></span>
+            </p>
+          </div>
+          <div
+            class="clock cut"
+            id="clock"
+            role="timer"
+            aria-label="Time until contact"
+            data-cut="08:0||0:00"
+          ></div>
+        </div>
+
+        <button
+          class="hold fo a"
+          type="button"
+          id="holdA"
+          aria-label="Hold to destroy our Earth and save theirs"
+        >
+          <i aria-hidden="true" style="background: #2f6fd0"></i><b>Hold to end ours</b>
+        </button>
+        <button
+          class="hold ft b"
+          type="button"
+          id="holdB"
+          aria-label="Hold to destroy their Earth and save ours"
+        >
+          <i aria-hidden="true" style="background: #c9303a"></i><b>Hold to end theirs</b>
+        </button>
+        <button class="line a" type="button" id="again" hidden>Choose again</button>
+        <button class="solid b" type="button" id="restart" hidden>Start over</button>
+
+        <div class="time">
+          <button class="icon" type="button" id="play">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path id="playPath"></path>
+            </svg>
+          </button>
+          <div class="track">
+            <span class="tick" aria-hidden="true"><em>Contact</em></span>
+            <input
+              id="timeline"
+              type="range"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+              aria-label="Timeline, from first sighting to the end of both universes"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="intro fade" id="intro" aria-label="Start">
+        <h1 class="hero cut" id="hero" aria-label="Incursion" data-cut="INCU|R|SION"></h1>
+        <div class="ask" id="ask">
+          <p class="say">
+            Another Earth is in our sky. In eight hours it reaches us. End
+            <span class="x">theirs</span>, end ours, or lose both.
+          </p>
+          <div class="row">
+            <button class="solid" type="button" id="beginSound">Begin with sound</button>
+            <button class="line" type="button" id="beginQuiet">Begin muted</button>
+          </div>
+          <div class="status" id="status" role="status">Loading both worlds, 0%</div>
+        </div>
+      </section>
+
+      <aside
+        class="panel shut"
+        id="panel"
+        role="dialog"
+        aria-modal="false"
+        aria-label="What is an incursion?"
+      >
+        <div class="body">
+          <div class="head">
+            <h2>What is an incursion?</h2>
+            <button class="icon" type="button" id="close" aria-label="Close">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6L6 18"></path>
+              </svg>
+            </button>
+          </div>
+          <p>
+            In Marvel’s comics, an incursion is two universes running into each other. Earth is
+            always the point where they meet, so each world sees the other hanging in its sky.
+            <em>Avengers: Doomsday</em> opens on two Earths already colliding.
+          </p>
+          <p>
+            From first sighting to contact takes eight hours. The second Earth can only be seen from
+            one place on the ground, the incursion point, where the sky turns red.
+          </p>
+          <p>
+            The planets don’t pull on each other as they close in. Nothing breaks until they touch,
+            and then both Earths and both universes are gone.
+          </p>
+          <p>
+            There is one way out. If either Earth is destroyed before the clock runs out, both
+            universes survive. That is the choice the two hold buttons give you. Make it from the
+            ground and you watch it from the ground: end ours, and you go with it.
+          </p>
+          <h3>What’s real here</h3>
+          <p>
+            The collision comes from a particle simulation made for this piece: two Earth-mass
+            planets meeting head-on at about 25 km/s, a bit over twice escape velocity. At that
+            speed rock behaves like a fluid. It melts, turns to vapour and is squeezed out sideways,
+            leaving a small molten remnant.
+          </p>
+          <p>
+            In Ground view the other Earth turns red as it slides into our shadow. The only sunlight
+            still reaching it has been bent and reddened by our own air, as in a lunar eclipse.
+          </p>
+          <p>
+            Stay on the ground at contact and the last 100 km pass in real time, in about four
+            seconds. The air trapped between the two worlds has nowhere to go, so it heats until it
+            glows.
+          </p>
+          <h3>What’s made up</h3>
+          <p>
+            The lightning sheet between the worlds, the glowing rifts just before contact, the way a
+            planet is blown apart when you hold a button, and the slow eight-hour approach. Two real
+            Earths this close would tear at each other long before they touched.
+          </p>
+          <h3>Controls</h3>
+          <p>
+            Drag to look around. Pinch or scroll to move closer. Drag the timeline to run the eight
+            hours, and the collision after the red mark, forwards or backwards.
+          </p>
+          <p class="small">
+            Unofficial fan work, not connected with Marvel or Disney. Earth maps adapted from
+            <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, CC BY 4.0.
+            The skyline is modelled on Lower Manhattan using building data from
+            <a href="https://github.com/visgl/deck.gl-data">deck.gl</a>. Built with
+            <a href="https://threejs.org/">three.js</a>. Set in Roboto Serif and Roboto Flex, SIL
+            Open Font License.
+          </p>
+        </div>
+      </aside>
+    </main>
+    <noscript
+      ><p style="position: fixed; inset: auto 24px 24px; color: #fff">
+        Incursion needs JavaScript to draw its two worlds.
+      </p></noscript
+    >
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

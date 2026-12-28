@@ -1,0 +1,10 @@
+# For the C in tools/ and the shaders in src/.
+BasedOnStyle: Google
+ColumnLimit: 100
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+SeparateDefinitionBlocks: Always
+DerivePointerAlignment: false
