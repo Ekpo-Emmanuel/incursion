@@ -1,8 +1,8 @@
 # Launch
 
-The site will live at **https://incursion-neon.vercel.app**. The owner does not want it on their portfolio domain.
+The site will live at **https://incursion-point.vercel.app**. The owner does not want it on their portfolio domain. The name Vercel first gave it, incursion-neon.vercel.app, shows the same thing.
 
-Nothing is public until step 2. Until then that address shows a blank page, and the real site is only on private test links.
+Nothing is public until step 2. Until then both addresses show a blank page, and the real site is only on private test links.
 
 ## Steps
 
@@ -25,5 +25,6 @@ Nothing is public until step 2. Until then that address shows a blank page, and 
 
 ## Worth knowing
 
+- **Changing the address:** `vercel domains add <name>.vercel.app incursion`, then change `SITE_URL` in `vercel.json`, so shared links show the right picture.
 - **Changing an image:** browsers keep the files in `public/assets` for 30 days, so give a changed image a new name and update `src/assets.ts`. Scripts, styles and typefaces get a new name by themselves.
 - **Traffic:** Vercel's free plan includes 100 GB a month. A first visit is about 5.6 MB, so that is roughly 18,000 new visitors. Past that, Vercel can pause the whole account.
