@@ -1,0 +1,33 @@
+# Dependencies and builds
+node_modules
+dist
+*.local
+*.tsbuildinfo
+
+# Secrets
+.env*
+!.env.example
+
+# Hosting and local settings
+.vercel
+.claude/settings.local.json
+
+# Python
+__pycache__
+*.pyc
+.venv
+.ruff_cache
+
+# Output of the C tools
+*.exe
+*.o
+*.ppm
+
+# Logs
+*.log
+
+# Editors and systems
+.vscode
+.idea
+.DS_Store
+Thumbs.db

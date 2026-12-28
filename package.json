@@ -1,0 +1,25 @@
+{
+  "name": "incursion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "check": "tsc",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@fontsource-variable/roboto-flex": "^6.0.1",
+    "@fontsource-variable/roboto-serif": "^6.0.1",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.160.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0"
+  },
+  "license": "MIT"
+}
