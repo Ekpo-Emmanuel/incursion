@@ -14,7 +14,7 @@ It began as a Claude Design piece. The job now is to turn it into a public websi
 | Interface (`index.html`, `src/interface.ts`, `src/styles.css`) | Ported from the Claude Design piece. Every screen, control, caption and panel |
 | Performance readout (`src/perf.ts`) | Works. Add `?perf` to the address |
 | Phone performance | iPhone 12: about 59 fps in every view, 49 to 53 in the blasts, at pixel ratio 1.00. No Android phone measured |
-| Hosting | Private test version on Vercel (project `incursion`), behind a Vercel login. The public address shows a blank page on purpose. Update the test version with `vercel deploy --environment preview`; `--prod` would make it public. Launch address: incursion-point.vercel.app, not the portfolio domain. incursion-neon.vercel.app, the name Vercel first gave it, shows the same thing |
+| Hosting | Public since 27 December 2026 at incursion-point.vercel.app (Vercel project `incursion`), not the portfolio domain. incursion-neon.vercel.app, the name Vercel first gave it, shows the same thing. `vercel deploy --environment preview` uploads a private test version, behind a Vercel login. `vercel deploy --prod` changes the public site, so only on the owner's word. Merging deploys nothing |
 
 ## Run it
 
@@ -52,7 +52,7 @@ Do these in order. Measure on a real phone before and after each change, and dro
 5. Send phones smaller image files. They already use smaller images on the graphics chip, but they still download and unpack the full-size files.
 6. For devices that cannot run the 3D, play a pre-rendered film with the same endings.
 7. Page title, icon and link preview image: done (`public/`, `index.html`). `vite.config.ts` adds the image's full address from `SITE_URL`, which `vercel.json` sets.
-8. Launch: follow `docs/launch.md`. Browsers keep the images for 30 days, so a changed image needs a new name.
+8. Launch: done. `docs/launch.md` has the checks and how to go back. Browsers keep the images for 30 days, so a changed image needs a new name.
 
 Target: a steady 60 fps on recent phones and 30 fps on older ones.
 

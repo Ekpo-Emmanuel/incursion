@@ -8,7 +8,7 @@ Incursion is an interactive 3D piece for the browser. Two Earths from two univer
 
 > **Unofficial fan work.** This is a fan-made project inspired by the incursions in Marvel's comics. It is not made, endorsed or sponsored by Marvel or Disney, and it uses none of their logos, characters, music or film images.
 
-**Live demo:** not online yet. To see it now, [run it yourself](#run-it).
+**Live demo:** [incursion-point.vercel.app](https://incursion-point.vercel.app)
 
 ## Three places to watch from
 
