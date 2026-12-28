@@ -1,6 +1,6 @@
-import { Engine } from './engine';
+import { Engine, seamY } from './engine';
 import type { Info, Spot, View, World } from './engine';
-import { manifest } from './assets';
+import { file, first, manifest } from './assets';
 
 /** How long a world has to be held before it ends, in milliseconds. */
 const HOLD_MS = 1100;
@@ -91,8 +91,8 @@ function fillCut(el: HTMLElement) {
   });
 }
 
-/** Builds the engine, connects every control to it and starts loading. Returns nothing if this browser cannot draw the scene. */
-export function start(canvas: HTMLCanvasElement): Engine | undefined {
+/** Shows the title, builds the engine, connects every control to it and starts loading. Returns nothing if this browser cannot draw the scene. */
+export async function start(canvas: HTMLCanvasElement): Promise<Engine | undefined> {
   document.querySelectorAll<HTMLElement>('[data-cut]').forEach(fillCut);
 
   const stage = $('stage'),
@@ -118,6 +118,7 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
     info: false,
     sound: false,
     load: 0,
+    titled: false,
     ready: false,
     fail: '',
     nudge: false,
@@ -128,6 +129,7 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
     noGround: false,
     blind: false,
     beat: 'intro' as Beat,
+    waits: '' as Info['waits'],
   };
   type State = typeof state;
   let eng: Engine | undefined;
@@ -147,6 +149,7 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
   function render() {
     const s = state,
       has = (el: Element, name: string, on: boolean) => el.classList.toggle(name, on);
+    has(stage, 'titled', s.titled);
     has(stage, 'met', s.ready);
     has(stage, 'other', s.beat === 'saved-ours');
     has(stage, 'blind', s.blind);
@@ -167,16 +170,21 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
     const line: Line =
       s.fail && s.started
         ? [s.fail, '', '']
-        : s.nudge && s.canChoose
-          ? ['Keep holding.', '', '']
-          : LINES[s.beat];
+        : s.waits
+          ? ['Still loading. One moment.', '', '']
+          : s.nudge && s.canChoose
+            ? ['Keep holding.', '', '']
+            : LINES[s.beat];
     say.forEach((el, n) => text(el, line[n]));
 
     holdA.hidden = holdB.hidden = !s.canChoose;
     $('again').hidden = $('restart').hidden = !s.done;
     for (const b of views) {
       b.setAttribute('aria-pressed', String(b.dataset.view === s.view));
-      if (b.dataset.view === 'ground') b.disabled = s.noGround;
+      if (b.dataset.view === 'ground') {
+        b.disabled = s.noGround;
+        has(b, 'coming', s.waits === 'ground');
+      }
     }
 
     label($('play'), s.playing ? 'Pause' : 'Play');
@@ -200,6 +208,7 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
       noGround: !i.canGround,
       canChoose: !i.post && i.mode === 'live',
       beat: beatOf(i),
+      waits: i.waits,
     });
 
   // ------------------------------------------------------------ what changes on every frame
@@ -423,6 +432,20 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
   // ------------------------------------------------------------ start
 
   render();
+  const files = manifest(),
+    padNow = () => (state.started ? deck : ask).offsetHeight / Math.max(1, stage.clientHeight);
+  // The title comes first. Building the scene holds the page up for a moment, so let the title appear before that.
+  const face = (name: string) => document.fonts.load(`20px "${name}"`);
+  await Promise.race([
+    Promise.all([face('Roboto Serif'), face('Roboto Flex')]).catch(() => {}),
+    new Promise((r) => setTimeout(r, 4000)),
+  ]);
+  const seam = seamY(stage.clientWidth, stage.clientHeight, padNow());
+  first(files).forEach(file);
+  hero.style.setProperty('--sy', (seam * 100).toFixed(1) + '%');
+  set({ titled: true });
+  await new Promise((r) => setTimeout(r, 120));
+
   try {
     eng = new Engine(canvas, {
       u: 0,
@@ -437,23 +460,26 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
     return undefined;
   }
   const engine = eng;
+  // Sound has to start inside the press, which needs the engine, so these wait the moment it takes to build.
+  $<HTMLButtonElement>('beginSound').disabled = $<HTMLButtonElement>('beginQuiet').disabled = false;
 
   // The camera frames the planets around the bottom controls, so tell it whenever their height changes.
   const measure = () => {
-    engine.pad = (state.started ? deck : ask).offsetHeight / Math.max(1, stage.clientHeight);
+    engine.pad = padNow();
   };
   const watch = new ResizeObserver(measure);
   for (const el of [deck, ask, stage]) watch.observe(el);
   measure();
 
-  engine
-    .load(manifest(), (p) => set({ load: p }))
-    .then(
-      () => {
-        set({ ready: true });
-        if (waiting) enter();
-      },
-      () => set({ ready: true, fail: 'Some of the scene did not load. Reload to try again.' }),
-    );
+  const broken = () =>
+    set({ ready: true, fail: 'Some of the scene did not load. Reload to try again.' });
+  void engine
+    .loadWorlds(files, (p) => set({ load: p }))
+    .then(() => {
+      set({ ready: true });
+      if (waiting) enter();
+      return engine.loadRest(files);
+    })
+    .catch(broken);
   return engine;
 }

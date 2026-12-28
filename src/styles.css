@@ -404,6 +404,15 @@ a:hover {
   background: #f6f1ee;
   color: #120a0c;
 }
+.views .coming {
+  background: rgba(255, 255, 255, 0.2);
+  animation: coming 1.2s ease-in-out infinite alternate;
+}
+@keyframes coming {
+  to {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
 .views button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -478,13 +487,13 @@ a:hover {
 .hero .m .t {
   transform: translateX(0.55em);
 }
-.met .hero {
+.titled .hero {
   opacity: 1;
 }
-.met .hero .l,
-.met .hero .r,
-.met .hero .m .o,
-.met .hero .m .t {
+.titled .hero .l,
+.titled .hero .r,
+.titled .hero .m .o,
+.titled .hero .m .t {
   transform: none;
 }
 .say {
@@ -648,8 +657,8 @@ a:hover {
   .intro .hero .c .t {
     transform: translateX(0.4em);
   }
-  .met .hero .c .o,
-  .met .hero .c .t {
+  .titled .hero .c .o,
+  .titled .hero .c .t {
     transform: none !important;
   }
 }
@@ -707,6 +716,7 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
   .stage * {
     transition: none !important;
+    animation: none !important;
   }
 }
 [hidden] {

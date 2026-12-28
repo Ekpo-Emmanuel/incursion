@@ -10,8 +10,9 @@ if (import.meta.env.DEV && query.has('test')) {
   // The scripts in tools/test build their own engine and drive it by hand.
   Object.assign(window, { create: (o: Options) => new Engine(canvas, o), manifest });
 } else {
-  const engine = start(canvas);
-  if (import.meta.env.DEV) Object.assign(window, { E: engine });
-  // Hidden readout for measuring real devices: add ?perf to the address.
-  if (engine && query.has('perf')) void import('./perf').then((m) => m.showPerf(engine));
+  void start(canvas).then((engine) => {
+    if (import.meta.env.DEV) Object.assign(window, { E: engine });
+    // Hidden readout for measuring real devices: add ?perf to the address.
+    if (engine && query.has('perf')) void import('./perf').then((m) => m.showPerf(engine));
+  });
 }

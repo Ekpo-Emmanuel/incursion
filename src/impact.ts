@@ -24,6 +24,7 @@ import { pixels } from './ground';
 import { clamp as cl } from './math';
 import type { Texture } from 'three';
 import type { Engine } from './engine';
+import { take } from './assets';
 import type { BlastFiles, BlastMeta, Manifest } from './assets';
 
 interface Run extends BlastMeta {
@@ -40,8 +41,10 @@ const bytes = async (u: string): Promise<[Uint8ClampedArray, number]> => {
   x.drawImage(b, 0, 0);
   return [x.getImageData(0, 0, c.width, c.height).data, c.width];
 };
-async function run(m: BlastMeta, u: BlastFiles): Promise<Run> {
-  const [[p, W], [q, w]] = await Promise.all([bytes(u.f), bytes(u.s)]),
+async function run(E: Engine, u: BlastFiles): Promise<Run> {
+  const m: BlastMeta = JSON.parse(await (await take(u.meta)).text()),
+    [p, W] = await bytes(u.f),
+    [q, w] = await bytes(u.s),
     { GX, GR, nf, TH, NTR } = m,
     o = new Uint8Array(GX * GR * nf * 2);
   for (let f = 0, i = 0; f < nf; f++)
@@ -57,7 +60,8 @@ async function run(m: BlastMeta, u: BlastFiles): Promise<Run> {
   F.minFilter = F.magFilter = LinearFilter;
   F.unpackAlignment = 1;
   F.needsUpdate = true;
-  const tex = (x0: number, n: number) => {
+  await E.upload(F);
+  const tex = async (x0: number, n: number) => {
     const d = new Uint16Array(n * nf * 4),
       v = (c: number, f: number, x: number) => {
         const k = ((c * nf + f) * w + x0 + x) * 4;
@@ -75,9 +79,10 @@ async function run(m: BlastMeta, u: BlastFiles): Promise<Run> {
     t.minFilter = t.magFilter = LinearFilter;
     t.wrapS = t.wrapT = ClampToEdgeWrapping;
     t.needsUpdate = true;
+    await E.upload(t);
     return t;
   };
-  return { ...m, fld: F, surf: tex(0, TH), trk: tex(TH, NTR) };
+  return { ...m, fld: F, surf: await tex(0, TH), trk: await tex(TH, NTR) };
 }
 const V = <T>(value: T) => ({ value }),
   T = () => V<Texture | null>(null);
@@ -123,7 +128,7 @@ export class Impact {
   fire: ShaderMaterial;
   private two!: Run;
   private one!: Run;
-  constructor(E: Engine) {
+  constructor(private E: Engine) {
     const low = E.low;
     this.g.visible = false;
     E.world.add(this.g);
@@ -193,7 +198,8 @@ void main() {
     });
   }
   async load(m: Manifest) {
-    [this.two, this.one] = await Promise.all([run(m.two.meta, m.two), run(m.one.meta, m.one)]);
+    this.two = await run(this.E, m.two);
+    this.one = await run(this.E, m.one);
     this.ready = true;
   }
   // f in 0..1 through the run; side >= 0 when a single world is destroyed
