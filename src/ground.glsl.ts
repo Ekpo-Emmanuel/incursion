@@ -316,6 +316,13 @@ float dens(vec3 p, float hi) {
 }
 
 void main() {
+#ifdef HALF
+  // bands of eight rows take turns; the rest keep what they had
+  if (mod(floor(gl_FragCoord.y / 8.) + uFrame, 2.) > .5) {
+    gl_FragColor = texture2D(tPrev, vUv);
+    return;
+  }
+#endif
   vec3 d = toD(vUv);
   vec3 T;
   vec3 sky = atmos(d, T);
@@ -512,13 +519,16 @@ void main() {
 }
 `;
 
+// Drawn twice, once for the sky and once with RIVER set, each over its own part of the screen. In one
+// shader, Direct3D works out both for every pixel, which more than doubles the cost. With CITY set it
+// draws the small picture of the city that the water reflects.
 export const GROUND_FS =
   HEAD +
   PLANET +
   /* glsl */ `
 uniform mat4 uInvVP;
 uniform vec3 uCam;
-uniform sampler2D tPano, tPl, tProbe, cA, cE, cM, cD;
+uniform sampler2D tPano, tPl, tProbe, tCity, cA, cE, cM, cD;
 uniform vec4 uPl;
 uniform vec3 uRt, uFw;
 uniform float uSpan, uStars, uPix, uHaze, uSea, uEro, uWind, uUnder;
@@ -581,6 +591,14 @@ vec4 city(vec3 d, float lod) {
   c += heat(1.25) * fr * 1.6 / uExpo;
   c = mix(c, hazeC(yaw) * 1.0 + vec3(1., .5, .22) * .002 * (1. - uBlackout), hz);
   return vec4(c * al, al);
+}
+
+// the city as the water sees it: read from the small picture drawn once per frame
+vec4 mirrored(vec3 d) {
+  vec2 uv = vec2(atan(d.x, -d.z) / uSpan + .5, (asin(clamp(d.y, -1., 1.)) * 57.29578 + 1.) / 16.);
+  if (uv.y > .998 || abs(uv.x - .5) > .499)
+    return vec4(0.);
+  return texture2D(tCity, uv);
 }
 
 vec3 stars(vec3 d) {
@@ -658,7 +676,7 @@ vec3 above(vec3 d, float q) {
       c = c * (1. - wa.a) + wa.rgb;
     }
   }
-  vec4 k = q < .5 ? gCity : city(d, q);
+  vec4 k = q < .5 ? gCity : mirrored(d);
   return c * (1. - k.a) + k.rgb;
 }
 
@@ -678,16 +696,29 @@ float wh(vec2 p, float oct) {
   return h;
 }
 
+#ifdef CITY
+
+void main() {
+  float yaw = (vUv.x - .5) * uSpan, el = (vUv.y * 16. - 1.) / 57.29578;
+  gl_FragColor = city(vec3(sin(yaw) * cos(el), sin(el), -cos(yaw) * cos(el)), 1.3);
+}
+#else
+
 void main() {
   vec4 f = uInvVP * vec4(vUv * 2. - 1., 1., 1.);
   vec3 d = normalize(f.xyz / f.w - uCam);
   vec3 c;
   gCity = city(d, 0.);
-  if (d.y > -.0006) {
-    d.y = max(d.y, .0003);
-    d = normalize(d);
-    c = above(d, 0.);
-  } else {
+#ifndef RIVER
+  if (d.y <= -.0006)
+    discard;
+  d.y = max(d.y, .0003);
+  d = normalize(d);
+  c = above(d, 0.);
+#else
+  if (d.y > -.0006)
+    discard;
+  {
     vec4 near = gCity;
     float t = 9. / -d.y;
     vec2 p = vec2(d.x, d.z) * t;
@@ -749,8 +780,10 @@ void main() {
     c = mix(c, hazeC(atan(d.x, -d.z)), 1. - exp(-km * uHaze * .8));
     c = c * (1. - near.a) + near.rgb;
   }
+#endif
   gl_FragColor = vec4(c * uExpo, 1.);
 }
+#endif
 `;
 // the blast as one picture: glowing crust, then fire in front of it; alpha says how much sky it hides
 export const BOOM_FS = `

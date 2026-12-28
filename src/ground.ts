@@ -102,6 +102,7 @@ const uniforms = ({ S }: Engine) => {
     uCam: S.uCam,
     tPano: V(),
     tPl: V(),
+    tCity: V(),
     cA: B(),
     cE: B(),
     cM: B(),
@@ -146,7 +147,12 @@ export class Ground {
   private mProbe: ShaderMaterial;
   private mPano: ShaderMaterial;
   private mPl: ShaderMaterial;
-  private mFin: ShaderMaterial;
+  private mSky: ShaderMaterial;
+  private mRiver: ShaderMaterial;
+  private mCity: ShaderMaterial;
+  private mirror: WebGLRenderTarget;
+  /** Passes it takes to refresh the whole sky: two on lighter devices, which do half at a time. */
+  private turns: number;
   private mBoom: ShaderMaterial;
   private mFar: ShaderMaterial;
   private mFire: ShaderMaterial;
@@ -181,9 +187,12 @@ void main() {
         depthWrite: false,
       });
     this.mProbe = m(G.PROBE_FS(G.PLANET));
-    this.mPano = m(G.PANO_FS, { CSTEPS: low ? 22 : 34 });
+    this.mPano = m(G.PANO_FS, low ? { CSTEPS: 22, HALF: 1 } : { CSTEPS: 34 });
     this.mPl = m(G.PLPANO_FS);
-    this.mFin = m(G.GROUND_FS, { WS: low ? 5 : 8 });
+    this.turns = low ? 2 : 1;
+    this.mCity = m(G.GROUND_FS, { CITY: 1 });
+    this.mSky = m(G.GROUND_FS);
+    this.mRiver = m(G.GROUND_FS, { WS: low ? 5 : 8, RIVER: 1 });
     const rt = (w: number, h: number) =>
       new WebGLRenderTarget(w, h, {
         type: HalfFloatType,
@@ -193,6 +202,7 @@ void main() {
       });
     const w = low ? 640 : 1024,
       h = low ? 288 : 448;
+    this.mirror = low ? rt(1536, 192) : rt(2048, 256);
     this.probe = rt(8, 1);
     this.pa = rt(w, h);
     this.pb = rt(w, h);
@@ -230,7 +240,18 @@ void main() {
     this.mFar = m(G.FAR_FS);
     this.mFire = m(G.FALL_FS, { FS: low ? 15 : 20 });
     this.pf = rt(2, 2);
-    this.rts = [this.probe, this.pa, this.pb, this.pl, this.bs, this.bv, this.bw, this.bc, this.pf];
+    this.rts = [
+      this.mirror,
+      this.probe,
+      this.pa,
+      this.pb,
+      this.pl,
+      this.bs,
+      this.bv,
+      this.bw,
+      this.bc,
+      this.pf,
+    ];
     const q = new PlaneGeometry(1, 2);
     q.translate(0.5, 0, 0);
     const n = 26,
@@ -652,14 +673,14 @@ void main() {
     U.tBoom.value = this.bc.texture;
     E.pass(this.mProbe, this.probe);
     U.tProbe.value = this.probe.texture;
-    const n = jump ? (E.manual ? 14 : 5) : 1;
+    const n = jump ? (E.manual ? 14 : 5) * this.turns : 1;
     U.tPl.value = null;
     E.pass(this.mPl, this.pl);
     U.tPl.value = this.pl.texture;
     for (let i = 0; i < n; i++) {
       this.frame++;
       U.uFrame.value = this.frame % 64;
-      U.uBlend.value = jump ? 1 / (i + 1) : 0.1;
+      U.uBlend.value = jump ? 1 / (Math.floor(i / this.turns) + 1) : 1 - 0.9 ** this.turns;
       U.tPrev.value = this.pb.texture;
       U.tPano.value = null;
       E.pass(this.mPano, this.pa);
@@ -675,7 +696,24 @@ void main() {
       E.pass(this.mFire, this.pf);
       U.tFire.value = this.pf.texture;
     }
-    E.pass(this.mFin, out);
+    U.tCity.value = null;
+    E.pass(this.mCity, this.mirror);
+    U.tCity.value = this.mirror.texture;
+    // the horizon is level, so each part gets its own rows; they overlap a little, and each skips
+    // the pixels that are not its own
+    const row = Math.round(cl(this.wy) * out.height),
+      over = 4 + Math.ceil(0.002 / U.uPix.value);
+    const part = (mat: ShaderMaterial, from: number, to: number) => {
+      from = Math.max(0, from);
+      to = Math.min(out.height, to);
+      if (to <= from) return;
+      out.scissor.set(0, from, out.width, to - from);
+      E.pass(mat, out);
+    };
+    out.scissorTest = true;
+    part(this.mSky, row - over, out.height);
+    part(this.mRiver, 0, row + over);
+    out.scissorTest = false;
     if (E.mode === 'live' && this.O.t < 0.6) {
       E.r.setRenderTarget(out);
       E.r.render(this.scene, E.gcam);

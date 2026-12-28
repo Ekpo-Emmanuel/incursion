@@ -58,7 +58,7 @@ Target: a steady 60 fps on recent phones and 30 fps on older ones.
 ### Measured so far
 
 - Download: about 5 MB in total.
-- On a small laptop chip (Intel UHD 605, 1363 x 640): the title in Orbit about 28 fps, Orbit about 10 fps while automated tests ran, and Ground 5 to 9 fps, even after the engine lowers its own resolution.
+- On a small laptop chip (Intel UHD 605, page 1363 x 640): Ground 10 to 13 fps and Orbit about 15 fps, once the engine has lowered its resolution to about 954 x 448. Ground was 3 fps before the sky and the river were split into two shaders.
 - Image memory, worked out from image sizes: about 200 MB on desktop and 80 MB on phones, before render buffers.
 - Time per frame in a software renderer, useful only for comparing scenes: most scenes 210 to 270 ms, and the blast from ending theirs 350 to 460 ms. That blast is the heaviest scene.
 
@@ -85,6 +85,9 @@ Target: a steady 60 fps on recent phones and 30 fps on older ones.
 
 ### Things that went wrong before
 
+- One shader that chose between sky and river made Direct3D work out both for every pixel: 466 ms together, 182 ms apart. Keep them as separate passes (`mSky`, `mRiver`).
+- Reading the full-size city images for every reflection cost most of the river. The water reads a small copy drawn once per frame (`mCity`).
+- On lighter devices the clouds refresh half their rows per frame (`HALF`), so anything that fills the sky from scratch needs `turns` times as many passes.
 - Drawing while still loading made loading far slower on small graphics chips. `loading` holds the engine back until everything has arrived.
 - Pressing one hold button takes focus from the other, which used to cancel the new hold. Each button may only cancel its own.
 - A hold ends on a timer, not on a drawn frame, or slow phones miss it.
