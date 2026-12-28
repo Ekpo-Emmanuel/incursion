@@ -14,7 +14,7 @@ It began as a Claude Design piece. The job now is to turn it into a public websi
 | Interface (`index.html`, `src/interface.ts`, `src/styles.css`) | Ported from the Claude Design piece. Every screen, control, caption and panel |
 | Performance readout (`src/perf.ts`) | Works. Add `?perf` to the address |
 | Phone performance | Never measured on a real phone |
-| Hosting | Not set up. Plan: static site on Vercel, perhaps at incursion.emmanuelekpo.com |
+| Hosting | Private test version on Vercel (project `incursion`), behind a Vercel login. The public address shows a blank page on purpose. Update the test version with `vercel deploy --environment preview`; `--prod` would make it public. Launch address: perhaps incursion.emmanuelekpo.com |
 
 ## Run it
 

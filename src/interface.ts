@@ -412,7 +412,8 @@ export function start(canvas: HTMLCanvasElement): Engine | undefined {
   info.addEventListener('click', () => {
     if (state.info) return closeInfo();
     set({ info: true });
-    closeBtn.focus();
+    // the panel is still off screen here, and older browsers would scroll the page to reach it
+    closeBtn.focus({ preventScroll: true });
   });
   closeBtn.addEventListener('click', closeInfo);
   $('panel').addEventListener('keydown', (e) => {

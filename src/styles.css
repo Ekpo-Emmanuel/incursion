@@ -32,6 +32,8 @@ a:hover {
   height: 100dvh;
   min-height: 320px;
   overflow: hidden;
+  /* hidden still lets focus scroll the page towards the closed panel; clip does not */
+  overflow: clip;
   background: #07050a;
   color: #f6f1ee;
   --ours: 'Roboto Serif', Georgia, serif;
