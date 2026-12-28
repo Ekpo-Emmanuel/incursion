@@ -30,9 +30,10 @@ import * as G from './ground.glsl';
 import { clamp as cl, mix, ss } from './math';
 import type { Texture } from 'three';
 import type { Engine } from './engine';
+import { take } from './assets';
 import type { Manifest } from './assets';
 export async function pixels(url: string) {
-  const b = await (await fetch(url)).blob();
+  const b = await take(url);
   return await createImageBitmap(b, {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none',
@@ -301,15 +302,15 @@ void main() {
         t.minFilter = near ? LinearFilter : LinearMipmapLinearFilter;
         t.generateMipmaps = !near;
         t.anisotropy = 4;
+        await E.upload(t);
         return t;
       };
-    const [a, e, k, d, n] = await Promise.all([
-      tex(m.cA),
-      tex(m.cE),
-      tex(m.cM),
-      tex(m.cD),
-      pixels(m.cloud),
-    ]);
+    // one at a time: this runs while the visitor is watching Orbit
+    const a = await tex(m.cA),
+      e = await tex(m.cE),
+      k = await tex(m.cM),
+      d = await tex(m.cD),
+      n = await pixels(m.cloud);
     const N = 96,
       c = document.createElement('canvas');
     c.width = n.width;
@@ -336,6 +337,7 @@ void main() {
     t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
     t.unpackAlignment = 1;
     t.needsUpdate = true;
+    await E.upload(t);
     this.U.cA.value = a;
     this.U.cE.value = e;
     this.U.cM.value = k;
@@ -343,6 +345,20 @@ void main() {
     this.U.uCloud.value = t;
     this.ready = true;
     this.frame = 0;
+  }
+  /** Every full-screen shader the ground uses, so they can be prepared ahead of time. */
+  get shaders() {
+    return [
+      this.mProbe,
+      this.mPano,
+      this.mPl,
+      this.mCity,
+      this.mSky,
+      this.mRiver,
+      this.mBoom,
+      this.mFar,
+      this.mFire,
+    ];
   }
   // Everything that happens to the ground in the last seconds, as plain numbers.
   story(): Story {
@@ -673,7 +689,7 @@ void main() {
     U.tBoom.value = this.bc.texture;
     E.pass(this.mProbe, this.probe);
     U.tProbe.value = this.probe.texture;
-    const n = jump ? (E.manual ? 14 : 5) * this.turns : 1;
+    const n = jump && !E.rehearsing ? (E.manual ? 14 : 5) * this.turns : 1;
     U.tPl.value = null;
     E.pass(this.mPl, this.pl);
     U.tPl.value = this.pl.texture;

@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07050a" />
     <title>Incursion</title>
+    <!-- The title waits for both typefaces, so ask for them before anything else -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/roboto-serif/files/roboto-serif-latin-standard-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/roboto-flex/files/roboto-flex-latin-standard-normal.woff2"
+    />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -135,8 +150,8 @@
             <span class="x">theirs</span>, end ours, or lose both.
           </p>
           <div class="row">
-            <button class="solid" type="button" id="beginSound">Begin with sound</button>
-            <button class="line" type="button" id="beginQuiet">Begin muted</button>
+            <button class="solid" type="button" id="beginSound" disabled>Begin with sound</button>
+            <button class="line" type="button" id="beginQuiet" disabled>Begin muted</button>
           </div>
           <div class="status" id="status" role="status">Loading both worlds, 0%</div>
         </div>

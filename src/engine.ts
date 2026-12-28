@@ -37,15 +37,17 @@ import {
   DoubleSide,
   AdditiveBlending,
 } from 'three';
-import type { Texture, ShaderMaterialParameters } from 'three';
+import type { Object3D, Texture, ShaderMaterialParameters } from 'three';
 import * as G from './glsl';
 import { Sound } from './sound';
 import { Ground, T_HIT, G_END, S_POP, S_SWAP } from './ground';
 import { Impact } from './impact';
 import { clamp, mix, ss, damp } from './math';
+import { file, later, take } from './assets';
 import type { Manifest } from './assets';
 
 export const U_CONTACT = 0.6; // where contact sits on the 0..1 scrubber
+const U_WAIT = U_CONTACT * 0.985; // where the clock waits if the collision has not arrived yet
 const T_COUNT = 42; // seconds to play eight hours
 const T_CRASH = 24; // seconds to play the collision
 const T_SAC = 15;
@@ -79,6 +81,8 @@ export interface Info {
   hush: number;
   roar: number;
   blind: boolean;
+  /** What was asked for but has not arrived yet. `contact` means the clock itself is waiting. */
+  waits: '' | 'ground' | World | 'contact';
 }
 export interface Options {
   /** Draw only when told to. For the test scripts. */
@@ -278,7 +282,7 @@ async function loadTexture(
 ): Promise<Texture> {
   let img: ImageBitmap | HTMLImageElement;
   try {
-    const b = await (await fetch(url)).blob();
+    const b = await take(url);
     img = await createImageBitmap(b);
   } catch {
     img = await new Promise<HTMLImageElement>((ok, no) => {
@@ -364,6 +368,19 @@ interface Planet {
   at: Shaded;
 }
 
+/** Taller than wide, so the universes meet across the middle. */
+const upright = (w: number, h: number) => w / h < 0.86;
+/** Shares of the height kept clear above and below the planets. */
+const edges = (h: number, portrait: boolean, pad: number) =>
+  portrait
+    ? [clamp(70 / h, 0.06, 0.16), clamp(pad, 0.08, 0.52) + 24 / h]
+    : [clamp(62 / h, 0.06, 0.2), clamp(pad, 0.08, 0.52)];
+/** How far down the page the two universes meet, from 0 to 1. The title needs it before there is an engine. */
+export function seamY(w: number, h: number, pad: number) {
+  const [top, bottom] = edges(h, upright(w, h), pad);
+  return 0.5 - (bottom - top) / 2;
+}
+
 export class Engine {
   readonly r: WebGLRenderer;
   readonly sound = new Sound();
@@ -399,9 +416,15 @@ export class Engine {
   H = 0;
   alive = true;
   lost = false;
-  warming = false;
-  /** Nothing is drawn until everything has arrived: the page hides the picture until then, and drawing it slows loading badly on small graphics chips. */
+  /** Nothing is drawn until both worlds have arrived: the page hides the picture until then, and drawing it slows loading badly on small graphics chips. */
   loading: boolean;
+  /** The city and the blasts have arrived too. Until then the clock stops short of contact, and going to the ground or ending a world waits. */
+  complete = false;
+  /** The city and the blasts are being unpacked, so slow frames say nothing about this device. */
+  private busy = false;
+  /** Drawing a hidden frame only to prepare it, so once is enough for anything that builds up over frames. */
+  rehearsing = false;
+  private next?: { what: 'ground' | World; run: () => void };
   S = shared();
   world!: Group;
   scene!: Scene;
@@ -684,34 +707,104 @@ void main() {
     this.I = new Impact(this);
   }
 
-  async load(files: Manifest | Promise<Manifest>, onProgress?: (p: number) => void) {
-    try {
-      await this.fetchAll(await files, onProgress);
-      if (this.alive && !this.manual) await this.warm();
-    } finally {
-      this.loading = false;
-      this.last = performance.now();
-    }
+  /** Everything at once. */
+  async load(m: Manifest) {
+    await this.loadWorlds(m);
+    await this.loadRest(m);
   }
-  private async fetchAll(m: Manifest, onProgress?: (p: number) => void) {
+  /** Both worlds, which is all that Orbit and Between need. */
+  async loadWorlds(m: Manifest, onProgress?: (p: number) => void) {
     const W = this.low ? 2048 : 4096,
       an = Math.min(8, this.r.capabilities.getMaxAnisotropy()),
       S = this.S;
     let n = 0;
-    const step = () => onProgress?.(++n / 5);
-    const set = (k: 'tDay' | 'tNight' | 'tBrc', t: Texture) => {
+    const step = () => onProgress?.(++n / 4);
+    const set = async (k: 'tDay' | 'tNight' | 'tBrc', t: Texture) => {
+      await this.upload(t);
       if (!this.alive) return;
       S[k].value = t;
       for (const p of this.p) p.m.material.uniforms[k].value = t;
       step();
     };
-    await Promise.all([
-      loadTexture(m.day, W, true, an).then((t) => set('tDay', t)),
-      loadTexture(m.night, 2048, true, an).then((t) => set('tNight', t)),
-      loadTexture(m.brc, W, false, an).then((t) => set('tBrc', t)),
-      this.G.load(m).then(step),
-      this.I.load(m).then(step),
-    ]);
+    try {
+      await Promise.all([
+        loadTexture(m.day, W, true, an).then((t) => set('tDay', t)),
+        loadTexture(m.night, 2048, true, an).then((t) => set('tNight', t)),
+        loadTexture(m.brc, W, false, an).then((t) => set('tBrc', t)),
+        this.compile(
+          [this.sky, this.mPre, this.mDown, this.mUp, this.mRay, this.mFinal],
+          [...this.p.map((p) => p.g), this.seam],
+        ).then(step),
+      ]);
+      if (!this.manual) await this.warm([[0.3, 'live', 0, 'space']]);
+    } finally {
+      this.loading = false;
+      this.last = performance.now();
+    }
+  }
+  /** The city and the blasts, in small steps, because the visitor is already watching. */
+  async loadRest(m: Manifest) {
+    const at = (t: number) => U_CONTACT + (t / T_CRASH) * (1 - U_CONTACT);
+    try {
+      await Promise.all([
+        ...later(m).map(file),
+        this.compile([...this.G.shaders, this.I.fire], [this.G.scene, this.I.g]),
+      ]);
+      this.busy = true;
+      await this.G.load(m);
+      await this.I.load(m);
+      if (!this.alive) return;
+      if (!this.manual)
+        await this.warm([
+          [0.2, 'live', 0, 'ground'],
+          [at(4.5), 'live', 0, 'ground'],
+          [at(6), 'live', 0, 'ground'],
+          [0.24, 'theirs', 4, 'ground'],
+          [0.24, 'ours', 3, 'ground'],
+          [at(6), 'live', 0, 'space'],
+          [0.24, 'ours', 6, 'space'],
+        ]);
+      this.complete = true;
+      performance.mark('incursion: complete');
+    } finally {
+      this.busy = false;
+      const next = this.next;
+      this.next = undefined;
+      if (this.complete) next?.run();
+      this.emit();
+    }
+  }
+  /** Let the page draw and answer presses between two pieces of work. Shorter when someone is waiting. */
+  private breathe() {
+    return new Promise<void>((r) =>
+      setTimeout(r, this.manual || this.loading || this.next ? 0 : 60),
+    );
+  }
+  /** Send a texture to the graphics chip now, not in the middle of the scene that first uses it. */
+  async upload(t: Texture) {
+    if (!this.alive || this.lost) return;
+    this.r.initTexture(t);
+    await this.breathe();
+  }
+  /** Prepare shaders in the background, where the browser can. */
+  private async compile(full: ShaderMaterial[], objects: Object3D[]) {
+    const all = [...full.map((m) => new Mesh(this.fsMesh.geometry, m)), ...objects],
+      build = (o: Object3D) => this.r.compileAsync(o, this.cam, this.scene);
+    if (this.loading || this.manual) await Promise.all(all.map(build));
+    for (const o of all) {
+      if (!this.alive || this.lost) return;
+      // one at a time once the visitor is watching: together they starve small processors
+      await build(o);
+      // looking up a shader's inputs waits for the graphics chip, so do that now as well
+      o.traverse((x) => {
+        const m = (x as Mesh).material;
+        if (!m) return;
+        const program = this.r.properties.get(m).currentProgram;
+        program?.getUniforms();
+        program?.getAttributes();
+      });
+      await this.breathe();
+    }
   }
 
   bind() {
@@ -829,7 +922,7 @@ void main() {
     this.rts = [this.rw, this.rg, this.rs, this.rv, this.rp, this.rr, ...this.dn, ...this.up];
     this.mFinal.uniforms.uRes.value.set(W, H);
     this.mFinal.uniforms.uVT.value.set(1 / this.rv.width, 1 / this.rv.height);
-    this.portrait = w / h < 0.86;
+    this.portrait = upright(w, h);
   }
 
   // ---------------------------------------------------------------- control
@@ -843,9 +936,10 @@ void main() {
     this.emit();
   }
   seek(u: number) {
+    this.next = undefined;
     this.mode = 'live';
     this.s = 0;
-    this.u = clamp(u);
+    this.u = clamp(u, 0, this.complete ? 1 : U_WAIT);
     this.cutW = 0;
     // the ground lasts a few seconds past contact; scrub back and you are standing there again
     if (this.view === 'ground' && !this.canGround()) this.leave(0);
@@ -870,8 +964,13 @@ void main() {
     this.dist = this.fov = this.tgt = undefined;
   }
   setView(v: View) {
-    if (v === this.view) return;
+    this.next = undefined;
+    if (v === this.view) return this.emit();
     if (v === 'ground' && !this.canGround()) return;
+    if (v === 'ground' && !this.complete) {
+      this.next = { what: v, run: () => this.setView(v) };
+      return this.emit();
+    }
     this.fromGround = false;
     this.cutW = 0;
     const cut = v === 'ground' || this.view === 'ground';
@@ -886,6 +985,10 @@ void main() {
   }
   sacrifice(w: World) {
     if (this.u >= U_CONTACT || this.mode !== 'live') return;
+    if (!this.complete) {
+      this.next = { what: w, run: () => this.sacrifice(w) };
+      return this.emit();
+    }
     this.mode = w;
     this.s = 0;
     this.playing = true;
@@ -893,6 +996,7 @@ void main() {
     this.emit();
   }
   rewind() {
+    this.next = undefined;
     this.mode = 'live';
     this.s = 0;
     this.cutW = 0;
@@ -902,38 +1006,37 @@ void main() {
     }
     this.emit();
   }
-  // Play one hidden frame of every scene while loading, so nothing has to be prepared in the middle of an ending.
-  async warm() {
-    const { u: u0, mode: m0, s: s0, view: v0, playing: p0 } = this,
-      at = (t: number) => U_CONTACT + (t / T_CRASH) * (1 - U_CONTACT);
-    this.playing = false;
-    this.warming = true;
-    const scenes: [number, Mode, number, View][] = [
-      [0.3, 'live', 0, 'space'],
-      [0.2, 'live', 0, 'ground'],
-      [at(4.5), 'live', 0, 'ground'],
-      [at(6), 'live', 0, 'ground'],
-      [0.24, 'theirs', 4, 'ground'],
-      [0.24, 'ours', 3, 'ground'],
-      [at(6), 'live', 0, 'space'],
-      [0.24, 'ours', 6, 'space'],
-    ];
+  // Play one hidden frame of each scene ahead of time, so nothing has to be prepared in the middle of an ending.
+  // The real picture is drawn again straight after each one, so the visitor never sees them.
+  private async warm(scenes: [number, Mode, number, View][]) {
     for (const [u, mode, s, view] of scenes) {
-      if (!this.alive || this.lost) break;
-      Object.assign(this, { u, mode, s, view });
+      if (!this.alive || this.lost) return;
+      const { dist, fov, bot, lf } = this,
+        tgt = this.tgt?.clone(),
+        keep = {
+          u: this.u,
+          mode: this.mode,
+          s: this.s,
+          view: this.view,
+          yaw: this.yaw,
+          pitch: this.pitch,
+          zoom: this.zoom,
+          black: this.black,
+          cutW: this.cutW,
+        };
+      Object.assign(this, { u, mode, s, view, cutW: 0 });
+      this.rehearsing = true;
       this.apply(0);
       this.draw();
-      await new Promise((r) => setTimeout(r, 0));
+      this.rehearsing = false;
+      Object.assign(this, keep, { dist, fov, bot, lf, tgt });
+      this.G.lk = this.G.pad = undefined;
+      if (!this.loading) {
+        this.apply(1e-4);
+        this.draw();
+      } else this.dist = this.fov = this.tgt = this.bot = undefined;
+      await this.breathe();
     }
-    Object.assign(this, { u: u0, mode: m0, s: s0, view: v0, playing: p0 });
-    this.warming = false;
-    this.dist = this.fov = this.tgt = this.bot = undefined;
-    this.black = 0;
-    this.G.lk = undefined;
-    this.G.pad = undefined;
-    this.n = 0;
-    this.ft = 16;
-    this.last = performance.now();
   }
   emit() {
     this.o.onState?.(this.info());
@@ -967,6 +1070,11 @@ void main() {
       hush: this.view === 'ground' && this.G.O ? this.G.O.hush : this.cutW || 0,
       roar: this.view === 'ground' && this.G.O ? this.G.O.roar : 0,
       blind: (this.view === 'ground' && !!this.G.O && this.G.O.white > 0.7) || this.cutW > 0.35,
+      waits:
+        this.next?.what ??
+        (!this.complete && this.playing && this.u >= U_WAIT && this.mode === 'live'
+          ? 'contact'
+          : ''),
     };
   }
   hAt(u: number) {
@@ -1172,9 +1280,7 @@ void main() {
     this.pitch = sm(this.pitch, this.tPitch, 9);
     this.zoom = sm(this.zoom, this.tZoom, 8);
     const small = this.h < 520 && !por,
-      tb =
-        clamp(this.pad ?? (por ? 0.34 : small ? 0.3 : 0.26), 0.08, 0.52) + (por ? 24 / this.h : 0),
-      top = por ? clamp(70 / this.h, 0.06, 0.16) : clamp(62 / this.h, 0.06, 0.2),
+      [top, tb] = edges(this.h, por, this.pad ?? (por ? 0.34 : small ? 0.3 : 0.26)),
       bot = (this.bot = this.bot === undefined || !l ? tb : damp(this.bot, tb, 2.6, dt)),
       avail = 1 - bot - top;
     const fov = gap ? (por ? 74 : 58) : 38,
@@ -1362,6 +1468,7 @@ void main() {
       if (this.mode === 'live') {
         this.u +=
           this.rate * (this.u < U_CONTACT ? U_CONTACT / T_COUNT : (1 - U_CONTACT) / T_CRASH) * dt;
+        if (!this.complete) this.u = Math.min(this.u, U_WAIT);
         const g = this.view === 'ground',
           at = (t: number) => U_CONTACT + (t / T_CRASH) * (1 - U_CONTACT),
           hit = g ? at(T_HIT) : U_CONTACT;
@@ -1418,9 +1525,9 @@ void main() {
     this.raf = requestAnimationFrame(this.loop);
     const raw = now - this.last;
     this.last = now;
-    if (!this.vis || document.hidden || this.lost || this.warming || this.loading) return;
+    if (!this.vis || document.hidden || this.lost || this.loading) return;
     // keep it smooth: trade pixels for frames
-    if (raw < 250) {
+    if (raw < 250 && !this.busy) {
       this.ft = this.ft * 0.94 + raw * 0.06;
       this.n++;
       if (this.n > (this.ft > 34 ? 26 : 70)) {

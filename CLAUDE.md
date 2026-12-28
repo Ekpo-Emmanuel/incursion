@@ -13,7 +13,7 @@ It began as a Claude Design piece. The job now is to turn it into a public websi
 | Engine (`src/engine.ts` and friends) | Works. TypeScript, three.js 0.160, WebGL2, custom shaders |
 | Interface (`index.html`, `src/interface.ts`, `src/styles.css`) | Ported from the Claude Design piece. Every screen, control, caption and panel |
 | Performance readout (`src/perf.ts`) | Works. Add `?perf` to the address |
-| Phone performance | Never measured on a real phone |
+| Phone performance | iPhone 12: about 59 fps in every view, 49 to 53 in the blasts, at pixel ratio 1.00. No Android phone measured |
 | Hosting | Private test version on Vercel (project `incursion`), behind a Vercel login. The public address shows a blank page on purpose. Update the test version with `vercel deploy --environment preview`; `--prod` would make it public. Launch address: perhaps incursion.emmanuelekpo.com |
 
 ## Run it
@@ -48,7 +48,7 @@ Do these in order. Measure on a real phone before and after each change, and dro
    - Change resolution without rebuilding buffers. `resize()` recreates them, which can cause a hitch.
    - Let quality recover. Once `this.cap` is set in `loop()`, it never goes back up.
    - Hold a steady 30 fps on weaker phones, because phones slow down as they heat up.
-4. Loading: show the title first, load Orbit, then fetch the city and the blasts during the intro.
+4. Loading: done. The title comes first, then Orbit, then the city and the blasts while the visitor watches.
 5. Send phones smaller image files. They already use smaller images on the graphics chip, but they still download and unpack the full-size files.
 6. For devices that cannot run the 3D, play a pre-rendered film with the same endings.
 7. Page title, icon and link preview image. Then launch.
@@ -57,7 +57,8 @@ Target: a steady 60 fps on recent phones and 30 fps on older ones.
 
 ### Measured so far
 
-- Download: about 5 MB in total.
+- Download: about 5 MB in total. Orbit needs about half of it.
+- Loading on the same small laptop, nothing cached, at 9 Mbps: title 1.4 s (was 18.4 s), Orbit 4.9 s (was 18.3 s), everything 25 s (was 18 s). At 1.6 Mbps: title 5.3 s (was 42.2 s), Orbit 17.7 s (was 42.1 s), everything 41 s (was 42 s).
 - On a small laptop chip (Intel UHD 605, page 1363 x 640): Ground 10 to 13 fps and Orbit about 15 fps, once the engine has lowered its resolution to about 954 x 448. Ground was 3 fps before the sky and the river were split into two shaders.
 - Image memory, worked out from image sizes: about 200 MB on desktop and 80 MB on phones, before render buffers.
 - Time per frame in a software renderer, useful only for comparing scenes: most scenes 210 to 270 ms, and the blast from ending theirs 350 to 460 ms. That blast is the heaviest scene.
@@ -80,7 +81,8 @@ Target: a steady 60 fps on recent phones and 30 fps on older ones.
 - On the ground, contact starts a 5.6 s fall (`T_HIT`), then a whiteout, then Orbit at 8.2 s (`G_END`). Ending ours hands over to Orbit at 5.5 s (`S_SWAP`).
 - `ground.js` `story()` holds everything that happens in the last seconds on the ground, as plain numbers.
 - `impact.js` plays back two particle simulations stored as images: `two` (the collision) and `one` (a single planet blown apart).
-- `warm()` draws one hidden frame of every scene while loading. Without it, each ending freezes when it first plays.
+- Loading has two stages. `loadWorlds()` brings what Orbit and Between need. `loadRest()` then brings the city and the blasts in small steps, because the visitor is already watching. Until `complete`, the clock stops just short of contact, and going to the ground or ending a world waits and then happens by itself.
+- `warm()` draws one hidden frame of each scene ahead of time, then the real picture straight after, so the hidden one is never seen. Without it, each ending freezes when it first plays.
 - `eng.pad` is the share of the screen height covered by the bottom controls. The interface must keep it up to date, because the camera frames the planets around it.
 
 ### Things that went wrong before
@@ -88,7 +90,9 @@ Target: a steady 60 fps on recent phones and 30 fps on older ones.
 - One shader that chose between sky and river made Direct3D work out both for every pixel: 466 ms together, 182 ms apart. Keep them as separate passes (`mSky`, `mRiver`).
 - Reading the full-size city images for every reflection cost most of the river. The water reads a small copy drawn once per frame (`mCity`).
 - On lighter devices the clouds refresh half their rows per frame (`HALF`), so anything that fills the sky from scratch needs `turns` times as many passes.
-- Drawing while still loading made loading far slower on small graphics chips. `loading` holds the engine back until everything has arrived.
+- Drawing while still loading made loading far slower on small graphics chips. `loading` holds the engine back until both worlds have arrived.
+- Preparing the later shaders all at once, or filling the whole sky for each hidden frame, froze Orbit for up to 3.6 s. Prepare them one at a time (`compile()`), and draw each pass once while `rehearsing`.
+- When timing loading, use a fresh browser profile. Chrome keeps compiled shaders between runs, which hides the freezes.
 - Pressing one hold button takes focus from the other, which used to cancel the new hold. Each button may only cancel its own.
 - A hold ends on a timer, not on a drawn frame, or slow phones miss it.
 - The planet looked like an egg from the ground. A flat wide-angle picture stretches anything far from its centre, so `toPlanet()` draws the planet through its own lens.
