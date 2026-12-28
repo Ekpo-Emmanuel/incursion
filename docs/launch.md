@@ -2,7 +2,7 @@
 
 The site will live at **https://incursion-point.vercel.app**. The owner does not want it on their portfolio domain. The name Vercel first gave it, incursion-neon.vercel.app, shows the same thing.
 
-Nothing is public until step 2. Until then both addresses show a blank page, and the real site is only on private test links.
+Live since 27 December 2026.
 
 ## Steps
 
@@ -12,16 +12,16 @@ Nothing is public until step 2. Until then both addresses show a blank page, and
 
 ## Checks after going live
 
-- [ ] Opens without a login, in a private window
+- [x] Opens without a login, in a private window
 - [ ] The link shows the picture and the description when sent in iMessage and WhatsApp
 - [ ] The home screen icon is the split planet on an iPhone
 - [ ] Orbit, Between, Ground and each ending on an iPhone, and on a mid-range Android before sharing the link widely
-- [ ] The info panel shows the credits and the unofficial fan work note
-- [ ] A second visit does not download the images again
+- [x] The info panel shows the credits and the unofficial fan work note
+- [x] A second visit does not download the images again
 
 ## If something goes wrong
 
-`vercel rollback <deployment>` puts an earlier version back. `vercel ls incursion` lists them. The first one is the blank page, which takes the site offline without deleting anything.
+`vercel rollback <deployment>` puts an earlier version back. `vercel ls incursion` lists them. The first one, incursion-nly0yeyhg, is the blank page, which takes the site offline without deleting anything.
 
 ## Worth knowing
 
